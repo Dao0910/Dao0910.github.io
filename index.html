@@ -125,8 +125,23 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today = () => Math.floor(Date.now() / 86400000);
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const exHtml = s => { const L = String(s).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-  return `<div class="ex"><div class="han" style="font-size:20px;color:var(--ink)">${esc(L[0] || '')}</div>${L.slice(1).map(x => `<div style="margin-top:3px;font-size:14px">${esc(x)}</div>`).join('')}</div>`; };
+const exHtml = s => {
+  let L = String(s).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (L.length < 3) {            // phòng khi Sheet trả về một dòng liền: tự tách Hán / pinyin / Việt
+    const t = L.join(' '), i = t.search(/[A-Za-zÀ-ỹ]/);
+    if (i > 0) {
+      let han = t.slice(0, i), rest = t.slice(i);
+      const q = han.match(/[“"‘'\s]+$/); if (q) { rest = q[0].trim() + rest; han = han.slice(0, han.length - q[0].length); }
+      const m = rest.match(/[.?!…”"]\s+(?=[A-ZÀ-Ỹ“"])/);
+      L = m ? [han.trim(), rest.slice(0, m.index + 1).trim(), rest.slice(m.index + m[0].length).trim()] : [han.trim(), rest.trim()];
+    }
+  }
+  const lat = 'font-family:Calibri,Carlito,Arial,sans-serif;font-size:15px;line-height:1.5;margin-top:4px';
+  return `<div class="ex" style="text-align:left;width:100%;max-width:560px;margin:16px auto 0">
+    <div class="han" style="font-size:21px;line-height:1.5;color:var(--ink)">${esc(L[0] || '')}</div>
+    ${L[1] ? `<div style="${lat};color:var(--green-600)">${esc(L[1])}</div>` : ''}
+    ${L[2] ? `<div style="${lat};color:var(--muted)">${esc(L[2])}</div>` : ''}</div>`;
+};
 const norm = h => h.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
