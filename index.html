@@ -103,7 +103,7 @@ td button{border:0;background:var(--green-100);border-radius:8px;cursor:pointer;
 /* ============ CẤU HÌNH ============
    Mỗi TAB trong Google Sheet = một cuốn sách. Tab "muc_luc" liệt kê tên các tab sách.
    Dán link Sheet ở tab "Cài đặt" của trang (không cần sửa code). */
-const SHEET_ID = '';  // hoặc dán link Google Sheet ở tab Cài đặt
+const SHEET_ID = '1ZseoWxK3hQuomBMtbWOzoB1LGrJQ7P1jMNqaqUzg8kQ';  // hoặc dán link Google Sheet ở tab Cài đặt
 
 /* ============ DỮ LIỆU MẪU (dùng khi chưa có link Sheet) ============ */
 const SAMPLE = `chu_de,chu_han,pinyin,tieng_viet,vi_du
@@ -125,6 +125,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today = () => Math.floor(Date.now() / 86400000);
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const exHtml = s => { const L = String(s).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  return `<div class="ex"><div class="han" style="font-size:20px;color:var(--ink)">${esc(L[0] || '')}</div>${L.slice(1).map(x => `<div style="margin-top:3px;font-size:14px">${esc(x)}</div>`).join('')}</div>`; };
 const norm = h => h.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -276,7 +278,7 @@ function viewCard() {
         : `<div class="big han">${esc(w.han)}</div>
            ${w.py ? `<div class="py">${esc(w.py)}</div>` : ''}
            <div class="vi">${esc(w.vi)}</div>
-           ${w.ex ? `<div class="ex han">${esc(w.ex)}</div>` : ''}`}
+           ${w.ex ? exHtml(w.ex) : ''}`}
     </div>
     <div class="rate">${S.flip ? `<button class="btn bad" id="no">Chưa nhớ</button><button class="btn" id="yes">Nhớ rồi</button>` : `<button class="btn ghost" id="show" style="flex:1">Lật thẻ</button>`}</div>`;
   }
@@ -339,7 +341,7 @@ function viewList() {
     const rows = pool().filter(w => !raw || w.han.includes(raw) || norm(w.py + w.vi).replace(/_/g, '').includes(k));
     $('#cnt').textContent = rows.length + ' từ';
     $('#tbl').innerHTML = `<table><thead><tr><th>Chữ Hán</th><th>Pinyin</th><th>Tiếng Việt</th><th></th></tr></thead><tbody>` +
-      rows.map(w => `<tr><td class="h han">${esc(w.han)}</td><td>${esc(w.py)}</td><td>${esc(w.vi)}${w.ex ? `<div class="han" style="color:var(--muted);margin-top:4px">${esc(w.ex)}</div>` : ''}</td><td><button data-h="${esc(w.han)}">🔊</button></td></tr>`).join('') + `</tbody></table>`;
+      rows.map(w => `<tr><td class="h han">${esc(w.han)}</td><td>${esc(w.py)}</td><td>${esc(w.vi)}${w.ex ? `<div style="color:var(--muted);margin-top:4px">${exHtml(w.ex)}</div>` : ''}</td><td><button data-h="${esc(w.han)}">🔊</button></td></tr>`).join('') + `</tbody></table>`;
     $('#tbl').querySelectorAll('button').forEach(b => b.onclick = () => speak(b.dataset.h));
   };
   $('#q').oninput = draw; draw();
