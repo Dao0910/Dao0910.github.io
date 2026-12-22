@@ -81,11 +81,31 @@ td button{border:0;background:var(--green-100);border-radius:8px;cursor:pointer;
 .notice{background:#fff8e6;border:1px solid #f1deaa;color:#7a5e12;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:12px}
 .center{text-align:center;padding:30px 10px;color:var(--muted)}
 .center h2{color:var(--green-800)}
+.essay{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:20px 22px 8px}
+.etitle{margin:0 0 4px;text-align:center;color:var(--green-800);font-size:21px}
+.para{padding:14px 0 16px;border-top:1px dashed var(--line)}
+.etitle+.para{border-top:0}
+.zh{font-size:26px;line-height:2.1;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);text-align:left}
+.w{cursor:pointer;border-radius:4px}
+.ul .w{border-bottom:1.5px dotted #9ccaa9}
+.w:hover{background:var(--green-100)}
+.w.on{background:var(--green-200)}
+.ptools{display:flex;align-items:center;gap:8px;margin-top:8px}
+.ptog{border:1px solid var(--line);background:var(--green-50);color:var(--green-800);padding:7px 14px;border-radius:999px;font:inherit;font-size:13.5px;cursor:pointer}
+.spk2{border:0;background:var(--green-100);width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer;flex:none;line-height:1}
+.detail{display:none;margin-top:10px;padding:12px 14px;background:var(--green-50);border-radius:14px;text-align:left;font-family:Calibri,Carlito,Arial,sans-serif}
+.para.open .detail{display:block}
+.dpy{color:var(--green-600);font-size:16px;line-height:1.6;white-space:pre-wrap}
+.dvi{color:var(--ink);font-size:16px;line-height:1.6;white-space:pre-wrap;margin-top:8px}
+.pop{position:absolute;z-index:30;background:#fff;border:1px solid var(--green-400);border-radius:14px;box-shadow:0 8px 24px rgba(47,93,61,.22);padding:10px 12px;max-width:min(300px,calc(100vw - 16px));font-family:Calibri,Carlito,Arial,sans-serif;text-align:left}
+.pop .pp{display:flex;align-items:center;gap:8px}
+.pyx{color:var(--green-600);font-size:18px}
+.pvi{margin-top:4px;font-size:16px;color:var(--ink);line-height:1.45}
 .totop{position:fixed;right:16px;bottom:44px;width:48px;height:48px;border:0;border-radius:50%;background:var(--green-600);color:#fff;font-size:22px;line-height:1;box-shadow:0 4px 14px rgba(47,93,61,.35);cursor:pointer;z-index:10;display:none;align-items:center;justify-content:center}
 .totop.show{display:flex}
 .totop:active{transform:scale(.94)}
 .brand{position:fixed;right:10px;bottom:6px;font-size:11px;font-style:italic;color:#8aa392;background:rgba(251,253,251,.92);padding:2px 6px;border-radius:6px;pointer-events:none;z-index:9}
-@media(max-width:520px){.card .big{font-size:56px}.card{min-height:260px}}
+@media(max-width:520px){.card .big{font-size:56px}.card{min-height:260px}nav button{font-size:12.5px;padding:10px 2px}.zh{font-size:22px}.essay{padding:16px 14px 6px}}
 </style>
 </head>
 <body>
@@ -97,7 +117,8 @@ td button{border:0;background:var(--green-100);border-radius:8px;cursor:pointer;
   <nav id="nav">
     <button data-v="card" class="on">Thẻ ghi nhớ</button>
     <button data-v="quiz">Trắc nghiệm</button>
-    <button data-v="list">Danh sách</button>
+    <button data-v="list">Danh sách từ</button>
+    <button data-v="essay">Bài văn</button>
     <button data-v="set">Cài đặt</button>
   </nav>
   <div id="notice"></div>
@@ -127,6 +148,12 @@ Trái cây,葡萄,pútáo,nho,
 Trái cây,西瓜,xīguā,dưa hấu,
 Trái cây,香蕉,xiāngjiāo,chuối,
 Trái cây,鳳梨,fènglí,"khóm, dứa",`;
+
+const SAMPLE_ART = `ten_sach,ten_bai,han,pinyin,tieng_viet
+Sách mẫu,Bài mẫu: Tiệm sách,"我家附近有一家書店。
+書店旁邊有一個水果店，我常去買芒果和蘋果。","Wǒ jiā fùjìn yǒu yì jiā shūdiàn.
+Shūdiàn pángbiān yǒu yí ge shuǐguǒ diàn, wǒ cháng qù mǎi mángguǒ hé píngguǒ.","Gần nhà tôi có một tiệm sách.
+Bên cạnh tiệm sách có một tiệm trái cây, tôi thường đến mua xoài và táo."`;
 
 /* ============ TIỆN ÍCH ============ */
 const $ = s => document.querySelector(s);
@@ -191,20 +218,47 @@ function toWords(csv, book) {
   return out;
 }
 
-function speak(text) {
+function speak(text, whole) {
   if (!('speechSynthesis' in window)) { alert('Trình duyệt này chưa hỗ trợ đọc phát âm.'); return; }
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(String(text).split(/[\/=]/)[0].trim());
-  u.lang = 'zh-TW'; u.rate = 0.85;
+  const t = String(text);
+  // cả đoạn: tách theo câu rồi đọc nối tiếp (tránh trình duyệt tự ngắt khi đọc quá dài)
+  const parts = whole ? (t.match(/[^。！？!?\n]+[。！？!?]*/g) || []).map(x => x.trim()).filter(Boolean) : [t.split(/[\/=]/)[0].trim()];
   const v = speechSynthesis.getVoices().find(v => /zh[-_]TW/i.test(v.lang));
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
+  for (const s of parts) {
+    const u = new SpeechSynthesisUtterance(s);
+    u.lang = 'zh-TW'; u.rate = 0.85;
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+}
+
+function toArticles(csv) {
+  const rows = parseCSV(csv).filter(r => r.some(x => x.trim() !== ''));
+  if (!rows.length) return [];
+  const head = rows[0].map(norm);
+  const idx = (...names) => { for (const n of names) { const i = head.indexOf(n); if (i >= 0) return i; } return -1; };
+  const iB = idx('ten_sach', 'sach', 'book'), iT = idx('ten_bai', 'bai', 'tieu_de', 'title'),
+        iH = idx('han', 'chu_han', 'doan_van', 'van_ban'), iP = idx('pinyin'), iV = idx('tieng_viet', 'nghia', 'meaning');
+  if (iB < 0 || iH < 0) return [];
+  const clean = s => String(s || '').replace(/\r/g, '').replace(/^\n+|\n+$/g, '');
+  const out = [], map = new Map(); let book = '', title = '';
+  for (const r of rows.slice(1)) {
+    if ((r[iB] || '').trim()) book = r[iB].trim();
+    if (iT >= 0 && (r[iT] || '').trim()) title = r[iT].trim();
+    const han = clean(r[iH]);
+    if (!han.trim() || !book) continue;
+    const t = title || 'Bài văn', key = book + '|' + t;
+    if (!map.has(key)) { const a = { book, title: t, paras: [] }; map.set(key, a); out.push(a); }
+    map.get(key).paras.push({ han, py: iP >= 0 ? clean(r[iP]) : '', vi: iV >= 0 ? clean(r[iV]) : '' });
+  }
+  return out;
 }
 
 /* ============ TRẠNG THÁI ============ */
-let words = [], usingSample = false, loadError = '';
+let words = [], ARTICLES = [], usingSample = false, loadError = '';
 let prog = store.get('cfe_prog', {});          // { 漢字: {box, due, ok, ng, last} }
-let S = { book: '', view: 'card', topic: '*', mode: 'due', front: store.get('cfe_front', 'han'), deck: [], i: 0, flip: false, done: 0, quiz: null };
+let S = { book: '', artIdx: 0, view: 'card', topic: '*', mode: 'due', front: store.get('cfe_front', 'han'), deck: [], i: 0, flip: false, done: 0, quiz: null };
 const INTERVALS = [0, 1, 2, 4, 8, 16];          // ngày cho hộp 1..5
 
 const saveProg = () => store.set('cfe_prog', prog);
@@ -228,7 +282,7 @@ async function fetchTab(id, name) {
 }
 async function load() {
   const id = (store.get('cfe_id', '') || SHEET_ID || '').trim();
-  loadError = ''; usingSample = false; words = [];
+  loadError = ''; usingSample = false; words = []; ARTICLES = [];
   try {
     if (!id) throw new Error('empty');
     const mucluc = parseCSV(await fetchTab(id, 'muc_luc')).map(r => (r[0] || '').trim()).filter(x => x && norm(x) !== 'ten_sach');
@@ -238,10 +292,11 @@ async function load() {
       try { words.push(...toWords(await fetchTab(id, name), name)); } catch (e) { missing.push(name); }
     }
     if (missing.length) loadError = 'Không đọc được tab: ' + missing.join(', ') + ' (kiểm tra tên tab trùng khớp với muc_luc).';
+    try { ARTICLES = toArticles(await fetchTab(id, 'bai_van')); } catch (e) { ARTICLES = []; }
     if (!words.length) throw new Error('Chưa có từ nào trong các tab sách.');
   } catch (e) {
     if (e.message !== 'empty') loadError = 'Không tải được Google Sheet (' + e.message + '). Đang dùng dữ liệu mẫu.';
-    words = toWords(SAMPLE, 'Sách mẫu'); usingSample = true;
+    words = toWords(SAMPLE, 'Sách mẫu'); usingSample = true; ARTICLES = toArticles(SAMPLE_ART);
   }
   const books = [...new Set(words.map(w => w.book))];
   if (!books.includes(S.book)) S.book = books[0];
@@ -260,17 +315,25 @@ function renderChips() {
   const topics = [...new Set(inBook.map(w => w.topic))];
   const cnt = t => inBook.filter(w => t === '*' || w.topic === t).length;
   const sel = `<div style="width:100%"><select id="book" style="width:100%;font-weight:600;color:var(--green-800)">${books.map(b => `<option value="${esc(b)}" ${b === S.book ? 'selected' : ''}>📖 ${esc(b)}</option>`).join('')}</select></div>`;
+  if (S.view === 'essay') {
+    const arts = ARTICLES.filter(a => a.book === S.book);
+    el.innerHTML = sel + (arts.length > 1 ? arts.map((a, k) => `<button class="chip ${k === S.artIdx ? 'on' : ''}" data-a="${k}">${esc(a.title)}</button>`).join('') : '');
+    $('#book').onchange = e => { S.book = e.target.value; S.topic = '*'; S.quiz = null; S.artIdx = 0; buildDeck(); render(); };
+    el.querySelectorAll('.chip').forEach(b => b.onclick = () => { S.artIdx = +b.dataset.a; render(); });
+    return;
+  }
   el.innerHTML = sel + [['*', 'Tất cả']].concat(topics.map(t => [t, t])).map(([t, l]) =>
     `<button class="chip ${S.topic === t ? 'on' : ''}" data-t="${esc(t)}">${esc(l)}<small>${cnt(t)}</small></button>`).join('');
-  $('#book').onchange = e => { S.book = e.target.value; S.topic = '*'; S.quiz = null; buildDeck(); render(); };
+  $('#book').onchange = e => { S.book = e.target.value; S.topic = '*'; S.quiz = null; S.artIdx = 0; buildDeck(); render(); };
   el.querySelectorAll('.chip').forEach(b => b.onclick = () => { S.topic = b.dataset.t; buildDeck(); render(); });
 }
 
-function updateTop() { const b = $('#totop'); if (b) b.classList.toggle('show', S.view === 'list' && window.scrollY > 300); }
+function updateTop() { const b = $('#totop'); if (b) b.classList.toggle('show', (S.view === 'list' || S.view === 'essay') && window.scrollY > 300); }
 function render() {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   renderChips();
-  ({ card: viewCard, quiz: viewQuiz, list: viewList, set: viewSet })[S.view]();
+  closePop();
+  ({ card: viewCard, quiz: viewQuiz, list: viewList, essay: viewEssay, set: viewSet })[S.view]();
   updateTop();
 }
 
@@ -376,6 +439,67 @@ function viewList() {
   $('#q').oninput = draw; draw();
 }
 
+/* --- Bài văn --- */
+let bookMap = new Map(), allMap = new Map(), maxLen = 1, pop = null;
+function buildMaps() {
+  bookMap = new Map(); allMap = new Map(); maxLen = 1;
+  for (const w of words) {
+    for (const v of w.han.split(/\s*[\/=／＝、]\s*/)) {
+      const k = v.trim(); if (!k) continue;
+      const info = { han: k, py: w.py, vi: w.vi };
+      if (!allMap.has(k)) allMap.set(k, info);
+      if (w.book === S.book && !bookMap.has(k)) bookMap.set(k, info);
+      maxLen = Math.max(maxLen, Math.min(k.length, 16));
+    }
+  }
+}
+const lookup = k => bookMap.get(k) || allMap.get(k);
+function segment(text) {
+  let out = '', i = 0; const n = text.length;
+  while (i < n) {
+    let hit = null;
+    for (let len = Math.min(maxLen, n - i); len >= 1; len--) { const s = text.substr(i, len); if (lookup(s)) { hit = s; break; } }
+    if (hit) { out += `<span class="w" data-k="${esc(hit)}">${esc(hit)}</span>`; i += hit.length; }
+    else { out += esc(text[i]); i++; }
+  }
+  return out;
+}
+function closePop() {
+  if (pop) { pop.remove(); pop = null; }
+  document.querySelectorAll('.w.on').forEach(e => e.classList.remove('on'));
+}
+function openPop(el) {
+  const info = lookup(el.dataset.k); if (!info) return;
+  closePop(); el.classList.add('on');
+  const d = document.createElement('div'); d.className = 'pop';
+  d.innerHTML = `<div class="pp"><span class="pyx">${esc(info.py || '—')}</span><button class="spk2" data-s="${esc(info.han)}" title="Nghe phát âm">🔊</button></div><div class="pvi">${esc(info.vi)}</div>`;
+  document.body.appendChild(d);
+  const rs = el.getClientRects(), r = rs[rs.length - 1], w = d.offsetWidth;
+  let left = r.left + window.scrollX + r.width / 2 - w / 2;
+  left = Math.max(8 + window.scrollX, Math.min(left, window.scrollX + document.documentElement.clientWidth - w - 8));
+  d.style.left = left + 'px'; d.style.top = (r.bottom + window.scrollY + 8) + 'px';
+  pop = d;
+}
+function viewEssay() {
+  buildMaps();
+  const arts = ARTICLES.filter(a => a.book === S.book);
+  if (!arts.length) {
+    $('#main').innerHTML = `<div class="panel"><h3>Sách này chưa có bài văn</h3><p>Thêm bài văn vào tab <b>bai_van</b> trong Google Sheet (cột <b>ten_sach</b> phải trùng tên sách <b>${esc(S.book)}</b>), rồi tải lại trang.</p></div>`;
+    return;
+  }
+  if (S.artIdx >= arts.length) S.artIdx = 0;
+  const a = arts[S.artIdx], ul = store.get('cfe_ul', true);
+  const paras = a.paras.map(p => `<section class="para">
+      <div class="zh han">${segment(p.han)}</div>
+      <div class="ptools">${p.py || p.vi ? '<button class="ptog">▼ Xem pinyin &amp; nghĩa</button>' : ''}<button class="spk2" data-s="${esc(p.han)}" data-whole="1" title="Nghe cả đoạn">🔊</button></div>
+      <div class="detail">${p.py ? `<div class="dpy">${esc(p.py)}</div>` : ''}${p.vi ? `<div class="dvi">${esc(p.vi)}</div>` : ''}</div>
+    </section>`).join('');
+  $('#main').innerHTML = `<div class="bar"><div class="stats"><span>${a.paras.length} đoạn • chạm vào từ để xem nghĩa</span></div>
+    <label style="cursor:pointer"><input type="checkbox" id="ul" ${ul ? 'checked' : ''}> Gạch chân từ có nghĩa</label></div>
+    <article class="essay ${ul ? 'ul' : ''}"><h2 class="etitle">${esc(a.title)}</h2>${paras}</article>`;
+  $('#ul').onchange = e => { store.set('cfe_ul', e.target.checked); document.querySelector('.essay').classList.toggle('ul', e.target.checked); };
+}
+
 /* --- Cài đặt --- */
 function viewSet() {
   $('#main').innerHTML = `
@@ -395,6 +519,15 @@ function viewSet() {
 }
 
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { S.view = b.dataset.v; if (S.view === 'card') buildDeck(); if (S.view === 'quiz') S.quiz = null; render(); });
+document.addEventListener('click', e => {
+  const sp = e.target.closest && e.target.closest('.spk2');
+  if (sp) { speak(sp.dataset.s, sp.dataset.whole === '1'); return; }
+  const tg = e.target.closest && e.target.closest('.ptog');
+  if (tg) { closePop(); const open = tg.closest('.para').classList.toggle('open'); tg.textContent = open ? '▲ Thu gọn' : '▼ Xem pinyin & nghĩa'; return; }
+  const w = S.view === 'essay' && e.target.closest && e.target.closest('.w');
+  if (w) { if (w.classList.contains('on')) closePop(); else openPop(w); return; }
+  if (!(e.target.closest && e.target.closest('.pop'))) closePop();
+});
 document.addEventListener('keydown', e => {
   if (S.view !== 'card' || !window._go || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
   if (e.key === 'ArrowLeft') window._go(-1);
