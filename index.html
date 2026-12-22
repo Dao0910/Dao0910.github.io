@@ -53,6 +53,11 @@ textarea{width:100%;min-height:90px}
 .card .hint{position:absolute;bottom:12px;font-size:12px;color:#a7bdad}
 .spk{position:absolute;top:14px;right:14px;border:0;background:var(--green-100);width:42px;height:42px;border-radius:50%;font-size:19px;cursor:pointer}
 .tag{position:absolute;top:18px;left:18px;font-size:12px;background:var(--green-50);color:var(--green-600);padding:4px 10px;border-radius:999px}
+.card{touch-action:pan-y}
+@keyframes inNext{from{opacity:.25;transform:translateX(44px)}to{opacity:1;transform:none}}
+@keyframes inPrev{from{opacity:.25;transform:translateX(-44px)}to{opacity:1;transform:none}}
+.card.in-next{animation:inNext .22s ease-out}
+.card.in-prev{animation:inPrev .22s ease-out}
 .navrow{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px}
 .navrow .nb{border:1px solid var(--line);background:#fff;color:var(--green-800);padding:10px 18px;border-radius:12px;font:inherit;font-size:15px;cursor:pointer;min-width:104px}
 .navrow .nb:disabled{opacity:.35;cursor:default}
@@ -333,6 +338,7 @@ function render() {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   renderChips();
   closePop();
+  { const mm = $('#main'); mm.ontouchstart = mm.ontouchend = null; }
   ({ card: viewCard, quiz: viewQuiz, list: viewList, essay: viewEssay, set: viewSet })[S.view]();
   updateTop();
 }
@@ -358,7 +364,7 @@ function viewCard() {
     const w = S.deck[S.i], han = S.front === 'han';
     const box = prog[w.key] ? prog[w.key].box : 0;
     html += `<div class="prog"><i style="width:${(S.i / S.deck.length) * 100}%"></i></div>
-    <div class="card" id="card">
+    <div class="card ${S.dir > 0 ? 'in-next' : S.dir < 0 ? 'in-prev' : ''}" id="card">
       <span class="tag">${esc(w.topic)} • hộp ${box}</span>
       <button class="spk" id="spk" title="Nghe phát âm">🔊</button>
       ${!S.flip
@@ -371,7 +377,7 @@ function viewCard() {
     <div class="navrow"><button class="nb" id="prev" ${S.i <= 0 ? 'disabled' : ''}>◀ Thẻ trước</button><span class="cnt">${S.i + 1} / ${S.deck.length}</span><button class="nb" id="next" ${S.i >= S.deck.length - 1 ? 'disabled' : ''}>Thẻ sau ▶</button></div>
     <div class="rate">${S.flip ? `<button class="btn bad" id="no">Chưa nhớ</button><button class="btn" id="yes">Nhớ rồi</button>` : `<button class="btn ghost" id="show" style="flex:1">Lật thẻ</button>`}</div>`;
   }
-  $('#main').innerHTML = html;
+  $('#main').innerHTML = html; S.dir = 0;
   $('#mode').value = S.mode; $('#front').value = S.front;
   $('#mode').onchange = e => { S.mode = e.target.value; buildDeck(); render(); };
   $('#front').onchange = e => { S.front = e.target.value; store.set('cfe_front', S.front); S.flip = false; render(); };
@@ -380,11 +386,18 @@ function viewCard() {
   const w = S.deck[S.i];
   $('#card').onclick = e => { if (e.target.id === 'spk') return; S.flip = !S.flip; render(); };
   $('#spk').onclick = e => { e.stopPropagation(); speak(w.han); };
-  const go = d => { const n = S.i + d; if (n < 0 || n >= S.deck.length) return; S.i = n; S.flip = false; render(); };
+  const go = d => { const n = S.i + d; if (n < 0 || n >= S.deck.length) return; S.i = n; S.flip = false; S.dir = d; render(); };
   $('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
   window._go = go;
+  // vuốt trên điện thoại: phải → trái = thẻ sau, trái → phải = thẻ trước
+  let tx = 0, ty = 0, tt = 0, tok = false; const m = $('#main');
+  m.ontouchstart = e => { const t = e.changedTouches[0]; tok = !/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName); tx = t.clientX; ty = t.clientY; tt = Date.now(); };
+  m.ontouchend = e => {
+    if (!tok) return; const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+    if (Date.now() - tt < 900 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+  };
   const show = $('#show'); if (show) show.onclick = () => { S.flip = true; render(); };
-  const rate = ok => { mark(w.key, ok); if (!ok) S.deck.push(w); S.done++; S.i++; S.flip = false; render(); };
+  const rate = ok => { mark(w.key, ok); if (!ok) S.deck.push(w); S.done++; S.i++; S.flip = false; S.dir = 1; render(); };
   const no = $('#no'), yes = $('#yes'); if (no) no.onclick = () => rate(false); if (yes) yes.onclick = () => rate(true);
 }
 
