@@ -81,6 +81,9 @@ td button{border:0;background:var(--green-100);border-radius:8px;cursor:pointer;
 .notice{background:#fff8e6;border:1px solid #f1deaa;color:#7a5e12;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:12px}
 .center{text-align:center;padding:30px 10px;color:var(--muted)}
 .center h2{color:var(--green-800)}
+.totop{position:fixed;right:16px;bottom:44px;width:48px;height:48px;border:0;border-radius:50%;background:var(--green-600);color:#fff;font-size:22px;line-height:1;box-shadow:0 4px 14px rgba(47,93,61,.35);cursor:pointer;z-index:10;display:none;align-items:center;justify-content:center}
+.totop.show{display:flex}
+.totop:active{transform:scale(.94)}
 .brand{position:fixed;right:10px;bottom:6px;font-size:11px;font-style:italic;color:#8aa392;background:rgba(251,253,251,.92);padding:2px 6px;border-radius:6px;pointer-events:none;z-index:9}
 @media(max-width:520px){.card .big{font-size:56px}.card{min-height:260px}}
 </style>
@@ -101,6 +104,7 @@ td button{border:0;background:var(--green-100);border-radius:8px;cursor:pointer;
   <div id="chips" class="chips"></div>
   <main id="main"></main>
 </div>
+<button class="totop" id="totop" title="Lên đầu trang" aria-label="Lên đầu trang">↑</button>
 <div class="brand">Bài giảng do kênh Youtube: Chinese for everybody biên soạn</div>
 
 <script>
@@ -262,10 +266,12 @@ function renderChips() {
   el.querySelectorAll('.chip').forEach(b => b.onclick = () => { S.topic = b.dataset.t; buildDeck(); render(); });
 }
 
+function updateTop() { const b = $('#totop'); if (b) b.classList.toggle('show', S.view === 'list' && window.scrollY > 300); }
 function render() {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   renderChips();
   ({ card: viewCard, quiz: viewQuiz, list: viewList, set: viewSet })[S.view]();
+  updateTop();
 }
 
 /* --- Thẻ ghi nhớ --- */
@@ -395,6 +401,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') window._go(1);
   else if (e.key === ' ') { e.preventDefault(); S.flip = !S.flip; render(); }
 });
+window.addEventListener('scroll', updateTop, { passive: true });
+$('#totop').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 load();
 </script>
